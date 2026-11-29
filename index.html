@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão de Atividades | Grupo Cosampa</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Bibliotecas via CDN (Supabase JS, Chart.js, SheetJS, jsPDF + AutoTable) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <!-- Notificação flutuante (Toast) -->
+  <div id="toast" class="toast oculto" role="alert"></div>
+
+  <!-- TELA 1: LOGIN -->
+  <main id="tela-login" class="container-login">
+    <div class="card-login">
+      <div class="logo-area">
+        <span class="badge-empresa">GRUPO COSAMPA</span>
+        <h1>Organizador de Atividades</h1>
+        <p>Acesse com seu usuário corporativo</p>
+      </div>
+
+      <form id="form-login">
+        <div class="campo">
+          <label for="login-usuario">Usuário (nome.sobrenome)</label>
+          <input
+            type="text"
+            id="login-usuario"
+            placeholder="ex: romeu.lopes"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="campo">
+          <label for="login-senha">Senha</label>
+          <input
+            type="password"
+            id="login-senha"
+            placeholder="Digite sua senha"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <p id="erro-login" class="mensagem-erro oculto"></p>
+
+        <button type="submit" id="btn-entrar" class="btn btn-primario btn-full">
+          Entrar no Sistema
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- TELA 2: PAINEL INTERNO (PROTEGIDO POR SESSÃO) -->
+  <div id="tela-sistema" class="oculto">
+    <header class="topbar">
+      <div class="topbar-info">
+        <strong>Grupo Cosampa</strong>
+        <span>| Gestão de Atividades da Equipe</span>
+      </div>
+      <div class="topbar-usuario">
+        <span id="info-usuario-logado"></span>
+        <button id="btn-sair" class="btn btn-secundario btn-sm">Sair</button>
+      </div>
+    </header>
+
+    <main class="container-principal">
+      <!-- Linha 1: Nova Atividade + Novo Colaborador -->
+      <section class="grid-duas-colunas">
+        <!-- Card: Adicionar Atividade -->
+        <div class="card">
+          <h2>Nova Atividade</h2>
+          <form id="form-atividade">
+            <div class="campo">
+              <label for="ativ-titulo">Descrição da Atividade</label>
+              <input
+                type="text"
+                id="ativ-titulo"
+                placeholder="Ex: Conciliação de centro de custo"
+                required
+              />
+            </div>
+
+            <div class="grid-form">
+              <div class="campo">
+                <label for="ativ-responsavel">Responsável</label>
+                <select id="ativ-responsavel" required></select>
+              </div>
+
+              <div class="campo">
+                <label for="ativ-status">Status</label>
+                <select id="ativ-status" required>
+                  <option value="Pendente">Pendente</option>
+                  <option value="Em Andamento">Em Andamento</option>
+                  <option value="Concluída">Concluída</option>
+                </select>
+              </div>
+
+              <div class="campo">
+                <label for="ativ-data">Data</label>
+                <input type="date" id="ativ-data" required />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primario">Adicionar Atividade</button>
+          </form>
+        </div>
+
+        <!-- Card: Cadastrar Colaborador -->
+        <div class="card">
+          <h2>Cadastrar Colaborador</h2>
+          <p class="texto-apoio">
+            A senha inicial padrão será enviada diretamente para o e-mail corporativo informado.
+          </p>
+          <form id="form-colaborador">
+            <div class="campo">
+              <label for="colab-email">E-mail Corporativo</label>
+              <input
+                type="email"
+                id="colab-email"
+                placeholder="nome.sobrenome@cosampa.com.br"
+                required
+              />
+            </div>
+
+            <div class="campo">
+              <label for="colab-cargo">Cargo</label>
+              <input
+                type="text"
+                id="colab-cargo"
+                placeholder="Ex: Analista / Assistente Administrativo"
+                required
+              />
+            </div>
+
+            <button type="submit" id="btn-cadastrar-colab" class="btn btn-escuro">
+              Cadastrar e Enviar Senha por E-mail
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Linha 2: Gráfico de Desempenho + Importação/Exportação -->
+      <section class="grid-duas-colunas">
+        <div class="card">
+          <h2>Desempenho da Equipe (Atividades Concluídas)</h2>
+          <div class="wrapper-grafico">
+            <canvas id="grafico-desempenho"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Planilhas e Relatórios</h2>
+          <p class="texto-apoio">
+            Exporte os dados da equipe ou importe atividades em lote a partir de planilhas <strong>.xlsx</strong> ou <strong>.csv</strong> (colunas: <code>titulo</code>, <code>responsavel</code>, <code>status</code>, <code>data</code>).
+          </p>
+
+          <div class="grupo-botoes">
+            <button id="btn-exportar-xlsx" class="btn btn-secundario">Exportar .XLSX</button>
+            <button id="btn-exportar-csv" class="btn btn-secundario">Exportar .CSV</button>
+            <button id="btn-exportar-pdf" class="btn btn-primario">Exportar PDF (Dados + Gráfico)</button>
+          </div>
+
+          <hr class="divisor" />
+
+          <div class="campo">
+            <label for="input-planilha">Importar Planilha (.csv ou .xlsx)</label>
+            <input type="file" id="input-planilha" accept=".csv, .xlsx, .xls" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Linha 3: Tabela de Atividades -->
+      <section class="card">
+        <div class="cabecalho-tabela">
+          <h2>Atividades Registradas (<span id="contador-atividades">0</span>)</h2>
+          <select id="filtro-status" aria-label="Filtrar por status">
+            <option value="TODOS">Todos os status</option>
+            <option value="Pendente">Pendente</option>
+            <option value="Em Andamento">Em Andamento</option>
+            <option value="Concluída">Concluída</option>
+          </select>
+        </div>
+
+        <div class="tabela-responsiva">
+          <table>
+            <thead>
+              <tr>
+                <th>Atividade</th>
+                <th>Responsável</th>
+                <th>Cargo</th>
+                <th>Data</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-atividades">
+              <tr>
+                <td colspan="6" class="texto-centro">Carregando atividades...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="env.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
