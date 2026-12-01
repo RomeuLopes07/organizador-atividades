@@ -1,4 +1,3 @@
 {
-  "buildCommand": "printf 'window.__ENV__ = { SUPABASE_URL: \"%s\", SUPABASE_ANON_KEY: \"%s\" };' \"$SUPABASE_URL\" \"$SUPABASE_ANON_KEY\" > env.js",
   "outputDirectory": "."
 }
